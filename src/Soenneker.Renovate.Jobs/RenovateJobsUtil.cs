@@ -8,7 +8,6 @@ using Soenneker.Extensions.Task;
 using Soenneker.Extensions.ValueTask;
 using Soenneker.Renovate.Client.Abstract;
 using Soenneker.Renovate.Jobs.Abstract;
-using MediaTypeHeaderValue = System.Net.Http.Headers.MediaTypeHeaderValue;
 
 namespace Soenneker.Renovate.Jobs;
 
@@ -32,10 +31,10 @@ public sealed class RenovateJobsUtil : IRenovateJobsUtil
         if (_logger.IsEnabled(LogLevel.Debug))
             _logger.LogDebug("Adding Renovate job ({username}/{repository})...", username, repository);
 
-        string uri = _mendUri + Uri.EscapeDataString(username) + "/" + Uri.EscapeDataString(repository) + "/renovate/job/add";
+        string uri = $"{_mendUri}{Uri.EscapeDataString(username)}/{Uri.EscapeDataString(repository)}/renovate/job/add";
 
         var content = new ByteArrayContent(_payload);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        content.Headers.TryAddWithoutValidation("Content-Type", "application/json");
         content.Headers.Add("X-App-Id", "1");
 
         content.AddCookie("mend_session", sessionCookie, uri);
