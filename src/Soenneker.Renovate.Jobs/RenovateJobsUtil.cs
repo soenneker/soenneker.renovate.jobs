@@ -1,6 +1,5 @@
 using System;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -19,6 +18,7 @@ public sealed class RenovateJobsUtil : IRenovateJobsUtil
     private readonly IRenovateClient _renovateClient;
     private readonly ILogger<RenovateJobsUtil> _logger;
 
+    private static readonly byte[] _payload = "{\"selectedBranches\":[]}"u8.ToArray();
     private const string _mendUri = "https://developer.mend.io/api/repos/github/";
 
     public RenovateJobsUtil(IRenovateClient renovateClient, ILogger<RenovateJobsUtil> logger)
@@ -34,23 +34,24 @@ public sealed class RenovateJobsUtil : IRenovateJobsUtil
 
         string uri = _mendUri + Uri.EscapeDataString(username) + "/" + Uri.EscapeDataString(repository) + "/renovate/job/add";
 
-        const string content = "{\"selectedBranches\":[]}";
+        var content = new ByteArrayContent(_payload);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        content.Headers.Add("X-App-Id", "1");
 
-        var stringContent = new StringContent(content);
-        stringContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        stringContent.Headers.Add("X-App-Id", "1");
-
-        stringContent.AddCookie("mend_session", sessionCookie, uri);
+        content.AddCookie("mend_session", sessionCookie, uri);
 
         using var requestMessage = new HttpRequestMessage(HttpMethod.Post, uri);
-        requestMessage.Content = stringContent;
-        requestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        requestMessage.Content = content;
+        requestMessage.Headers.TryAddWithoutValidation("Accept", "application/json");
 
         HttpClient client = await _renovateClient.Get(cancellationToken).NoSync();
 
         try
         {
             using HttpResponseMessage response = await client.SendAsync(requestMessage, cancellationToken).NoSync();
+            if (!response.IsSuccessStatusCode && !_logger.IsEnabled(LogLevel.Error))
+                return null;
+
             string responseContent = await response.Content.ReadAsStringAsync(cancellationToken).NoSync();
 
             if (!response.IsSuccessStatusCode)
